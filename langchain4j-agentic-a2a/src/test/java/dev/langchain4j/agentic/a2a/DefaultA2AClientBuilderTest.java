@@ -80,6 +80,7 @@ class DefaultA2AClientBuilderTest {
                 .hasMessageContaining("What is your email address?");
         A2ATaskInterruptedException cause = (A2ATaskInterruptedException) getCause(future);
         assertThat(cause.taskId()).isEqualTo("task-111");
+        assertThat(cause.contextId()).isEqualTo("ctx-5");
         assertThat(cause.state()).isEqualTo(TaskState.TASK_STATE_INPUT_REQUIRED);
         assertThat(cause.reason()).isEqualTo("What is your email address?");
     }
