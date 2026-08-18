@@ -3162,6 +3162,44 @@ ResultWithAgenticScope<String> result = workflow.converse("hello");
 
 In this sequence, the first agent sends a message with no `contextId`/`taskId` (they are `null` in the scope). The server creates a new task and context. The response IDs are written to the scope. When the second agent runs, it reads the now-populated `contextId` and `taskId` from the scope and sends them on the message envelope, continuing the same conversation.
 
+### Human-in-the-loop A2A agents
+
+An A2A server can pause a task in the `input-required` or `auth-required` state. In that case,
+LangChain4j throws `A2ATaskInterruptedException` instead of waiting for an artifact that the server
+cannot produce until the task is resumed. The exception contains the server's prompt and the
+`contextId` and `taskId` needed to continue the same task.
+
+Define the protocol IDs as parameters on the A2A client agent:
+
+```java
+public interface ApprovalAgent {
+
+    @A2AClientAgent(a2aServerUrl = "http://localhost:8080", outputKey = "response")
+    String invoke(@V("message") String message,
+                  @A2AContextId String contextId,
+                  @A2ATaskId String taskId);
+}
+```
+
+Invoke the agent without IDs to start a task. If the remote agent requests input, collect it in the
+way that is appropriate for your application and invoke the agent again with the IDs from the
+exception:
+
+```java
+try {
+    return approvalAgent.invoke("Book a flight to Madrid", null, null);
+} catch (A2ATaskInterruptedException interruption) {
+    String userInput = requestInputFromUser(interruption.reason());
+    return approvalAgent.invoke(
+            userInput,
+            interruption.contextId(),
+            interruption.taskId());
+}
+```
+
+The second invocation is sent to the existing remote task rather than creating a new one. If the
+agent can request input more than once, repeat this flow until the invocation completes normally.
+
 ### Customizing the A2A client
 
 By default, A2A agents use a JSONRPC transport with a default configuration. The `clientCustomizer` method exposes the underlying a2a-java SDK `ClientBuilder`, allowing you to configure a different transport, set a custom HTTP client, add interceptors, or change any other client setting.

@@ -249,6 +249,9 @@ public class DefaultA2AClientBuilder<T> implements A2AClientBuilder<T>, Internal
             throw new RuntimeException("Failed to get response: " + e.getMessage(), e);
         } catch (ExecutionException e) {
             LOG.error("Failed to get response: {}", e.getMessage(), e);
+            if (e.getCause() instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
             throw new RuntimeException("Failed to get response: " + e.getMessage(), e);
         }
     }
@@ -283,7 +286,8 @@ public class DefaultA2AClientBuilder<T> implements A2AClientBuilder<T>, Internal
             // on its own, so this must complete exceptionally rather than being left pending forever.
             Message statusMessage = task.status().message();
             String reason = statusMessage != null ? extractTextFromParts(statusMessage.parts()) : "";
-            messageResponse.completeExceptionally(new A2ATaskInterruptedException(task.id(), state, reason));
+            messageResponse.completeExceptionally(
+                    new A2ATaskInterruptedException(task.id(), task.contextId(), state, reason));
             return;
         }
         if (!isTerminalState(state) && task.artifacts().isEmpty()) {
